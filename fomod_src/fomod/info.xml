@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fomod>
+  <Name>NPC Pathing NG</Name>
+  <Author>owner</Author>
+  <Version MachineVersion="2.4.4">2.4.4</Version>
+  <Website>https://github.com/ShugokiFable/Modern-NPC-Pathing</Website>
+  <Description>Runtime navmesh failsafe for NPCs, with optional SkyParkour traversal and follower parkour replay. SKSE plugin, ESL-flagged plugin, no hard dependencies beyond SKSE and Address Library.</Description>
+  <Groups>
+    <element>Gameplay</element>
+    <element>Immersion</element>
+  </Groups>
+</fomod>
