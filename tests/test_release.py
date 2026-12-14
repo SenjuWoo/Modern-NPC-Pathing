@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "3.0.2"
+VERSION = "3.1.0"
 COMMONLIB_TAG = "v14.1.0"
 EXPECTED_LOCAL_IDS = {
     0x800, 0x801, 0x802, 0x803, 0x804, 0x805, 0x806, 0x807,
@@ -158,6 +158,21 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("IsRouteEnabled", evg)
         self.assertIn("NoteRouteSuccess", evg)
         self.assertIn("TryEvgHop", pathing)
+        # 3.1.0: quest/scene/ambient/vendor protection and prop/static surface exclusions.
+        guards = read_text(ROOT / "src/guards.cpp")
+        leap = read_text(ROOT / "src/leap.cpp")
+        for token in ("GetCurrentScene", "ExtraSceneData", "ExtraAliasInstanceArray", "IsCommandedActor",
+                      "PACKAGE_TYPE::kSandbox", "GetVendorFaction", "IsAnimationDriven", "IsAIEnabled"):
+            self.assertIn(token, guards)
+        self.assertIn("Guards::ProtectedFromUnstick", pathing)
+        self.assertIn("Guards::AnimationOrAIDriven", pathing)
+        self.assertIn("Guards::ProtectedFromUnstick", leap)
+        self.assertIn("PACKAGE_PROCEDURE_TYPE::kSandbox", guards)
+        self.assertIn("FormType::Furniture", parkour)
+        self.assertIn("FormType::Misc", parkour)
+        self.assertIn("IsCompactStaticBounds", parkour)
+        self.assertIn("LayerExcludedForClimb(hit.layer)", leap)
+        self.assertIn("FormExcluded(hit.hitRef)", leap)
 
     def test_performance_design_is_present(self) -> None:
         pathing = read_text(ROOT / "src/pathing.cpp")

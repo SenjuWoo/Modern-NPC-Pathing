@@ -1,11 +1,20 @@
-## Unreleased
+## 3.1.0 (2026-12-14)
 
-Repository docs only; the DLL, ESP, INI and installer are unchanged (no new release).
+Compatibility and pathing fix release. FormIDs, ESP globals, settings and the installer are unchanged.
 
-- README rebuilt around a cover image and real output: the game-independent test run and a check of the
-  v3.0.2 release zip. A settings table lists the INI keys players change most, with their shipped defaults.
-- `tools/run_unit_tests.bat` no longer prints a spurious "'vswhere.exe' is not recognized" error while
-  loading MSVC.
+### Fixed
+
+- **Quest and scene NPCs are never touched.** Reported with Alternate Perspective: the Khajiit stand-in for the player ragdolled under the cart and General Tullius ended up riding without a horse. The stuck detector now skips any actor in an active scene (`GetCurrentScene`, `ExtraSceneData`, scene/random-scene flags), an actor filling an alias of a running quest, an actor whose movement is quest-commanded or running a quest-owned package, and mount transitions. The mounted check also uses `IsOnMount()` alongside `GetMount()`, and AI-disabled or animation-driven actors are skipped.
+- **Followers keep working:** the teammate flag exempts a follower only from the running-quest-alias rule (followers live in the DialogueFollower quest alias). Scenes, quest commands, ambient routines and vendors still leave them alone.
+- **Market-stall merchants no longer climb their stall and get stuck.** Vendors (merchant faction) and actors running scheduled ambient packages (sandbox, use-item, eat/sleep, dialogue/spectator, mount handling) are skipped: being held against a counter by their own routine is not a navmesh wedge.
+- **Barrels and other small static props are never parkour or leap surfaces.** Static records whose plan-view OBND has no long horizontal axis (barrels, urns, stools, braziers, small rocks, or unmeasured bounds) are excluded from vault, climb, EVG hops, leap landings and teleport destinations, alongside furniture and loose Misc/Ingredient/Book clutter. Fences, walls and stall counters keep a long axis and stay eligible. The leap obstacle scan now also ignores excluded forms and Clutter-layer hits instead of vaulting over a barrel.
+- **Mid-traversal safety:** if an actor becomes scene/quest protected while a parkour job or leap is running, the move is aborted and controller simulation/graph state is restored.
+
+### Docs
+
+- README rebuilt around a cover image and real output: the game-independent test run and a check of the v3.0.2 release zip. A settings table lists the INI keys players change most, with their shipped defaults.
+- `tools/run_unit_tests.bat` no longer prints a spurious "'vswhere.exe' is not recognized" error while loading MSVC.
+- README, package readme, Nexus copy and INI comments document the 3.1.0 safeguards. No new globals or MCM controls: the safety gates are always on.
 
 ## 3.0.2 (2026-11-13)
 

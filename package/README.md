@@ -1,10 +1,11 @@
-# NPC Pathing NG v3.0.2
+# NPC Pathing NG v3.1.0
 
 SKSE plugin for Skyrim SE/AE (one DLL, built on CommonLibSSE-NG v14.1.0). Unsticks NPCs: hurdle, vault, drop, parkour and EVG marker routes, with a compatibility layer for Fluid Motion and NpcTraversalNG.
 
 ## Does
 
 - Detects NPCs that are trying to walk but not moving and gets them going again
+- Never touches quest/scene actors, merchants or sandboxing routines; never lands NPCs on barrels, furniture or compact props (3.1.0)
 - **Own hurdle / vault / drop** for humanoids (vanilla jump animations, collision-checked arc) when no other mod owns NPC jumps
 - Optional SkyParkour vault/climb and follower replay of your moves
 - EVG Animated Traversal markers used as routes (never furniture activation)

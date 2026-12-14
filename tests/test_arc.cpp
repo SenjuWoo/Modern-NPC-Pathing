@@ -1,5 +1,6 @@
 // Game-independent tests for src/arc.h and src/ini.h. Built as NPNGTests; no CommonLib, no game.
 #include "arc.h"
+#include "filters.h"
 #include "ini.h"
 
 #include <cmath>
@@ -127,7 +128,42 @@ int main()
         CHECK(values.contains("general/benabled"));
         CHECK(!Ini::Bool(values, "general/benabled", true));
         CHECK(values.contains("leap/fmaxdrop") && values.at("leap/fmaxdrop") == "120");
+        CHECK(Ini::Bool(values, "leap/fmaxdrop", false));
         CHECK(Ini::Bool(values, "missing/key", true));
+    }
+
+    // Ambient routine packages (sandboxing, use-item, dialogue, mount handling) are skipped;
+    // locomotion, follow, patrol and combat-side packages stay eligible.
+    {
+        using namespace npng::filters;
+        CHECK(IsAmbientPackageType(12));   // kSandbox
+        CHECK(IsAmbientPackageType(8));    // kUseItemAt
+        CHECK(IsAmbientPackageType(27));   // kDoNothing
+        CHECK(IsAmbientPackageType(4));    // kSleep
+        CHECK(IsAmbientPackageType(41));   // kMountActor
+        CHECK(!IsAmbientPackageType(6));   // kTravel
+        CHECK(!IsAmbientPackageType(1));   // kFollow
+        CHECK(!IsAmbientPackageType(13));  // kPatrol
+        CHECK(!IsAmbientPackageType(0));   // kExplore
+        CHECK(IsAmbientProcedureType(35)); // kSandbox
+        CHECK(IsAmbientProcedureType(13)); // kGreet
+        CHECK(IsAmbientProcedureType(33)); // kWaitForDialogue
+        CHECK(!IsAmbientProcedureType(43));// kFollowWithoutEscort
+        CHECK(!IsAmbientProcedureType(36));// kPatrol
+    }
+
+    // Compact Static props (barrels, urns, stools) are excluded; walls, fences and stall
+    // counters have a long horizontal axis and remain eligible.
+    {
+        using namespace npng::filters;
+        CHECK(IsCompactStaticBounds(70.0f, 70.0f, 1.0f));    // barrel
+        CHECK(IsCompactStaticBounds(45.0f, 45.0f, 2.0f));    // scaled barrel
+        CHECK(IsCompactStaticBounds(0.0f, 0.0f, 1.0f));      // unknown bounds -> conservative
+        CHECK(IsCompactStaticBounds(-60.0f, 80.0f, 1.0f));   // sign never matters
+        CHECK(!IsCompactStaticBounds(220.0f, 30.0f, 1.0f));  // fence / wall segment
+        CHECK(!IsCompactStaticBounds(400.0f, 120.0f, 1.0f)); // market stall counter
+        CHECK(!IsCompactStaticBounds(130.0f, 130.0f, 1.0f)); // large rock / platform
+        CHECK(IsCompactStaticBounds(50.0f, 50.0f, 4.0f) == false); // 200x200 scaled
     }
 
     if (g_failures == 0) {
