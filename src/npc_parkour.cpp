@@ -1,4 +1,5 @@
 #include "npc_parkour.h"
+#include "filters.h"
 #include "raycast.h"
 #include "settings.h"
 
@@ -54,7 +55,8 @@ namespace NpcParkour
         }
     }
 
-    // Don't parkour onto actors, doors or activators (SkyParkour form exclusions).
+    // Don't parkour onto actors, doors, activators or furniture (SkyParkour form exclusions).
+    // Also never land on physics clutter or on compact static props.
     bool FormExcluded(RE::TESObjectREFR* a_ref)
     {
         if (!a_ref) {
@@ -68,6 +70,8 @@ namespace NpcParkour
         case RE::FormType::NPC:
         case RE::FormType::Door:
         case RE::FormType::Activator:
+        case RE::FormType::TalkingActivator:
+        case RE::FormType::Furniture:
             return true;
         // Clutter is never a valid landing surface. Barrels and urns are
         // Containers, crates and physics props are MovableStatics: an NPC that
@@ -76,9 +80,25 @@ namespace NpcParkour
         // barrels and just stand on top of them".
         case RE::FormType::Container:
         case RE::FormType::MovableStatic:
+        case RE::FormType::Misc:
+        case RE::FormType::Ingredient:
+        case RE::FormType::Book:
         case RE::FormType::Flora:
         case RE::FormType::Tree:
             return true;
+        case RE::FormType::Static:
+            // Static barrels, urns, stools and similar placement props are STAT records
+            // with no long horizontal axis. A wall, fence or stall counter has one and
+            // stays eligible. Zero/unknown bounds are treated as a prop (not climbable).
+            if (base) {
+                const auto& bb = base->boundData;
+                const float spanX = static_cast<float>(bb.boundMax.x) - static_cast<float>(bb.boundMin.x);
+                const float spanY = static_cast<float>(bb.boundMax.y) - static_cast<float>(bb.boundMin.y);
+                if (npng::filters::IsCompactStaticBounds(spanX, spanY, a_ref->GetScale())) {
+                    return true;
+                }
+            }
+            return false;
         default:
             return false;
         }

@@ -2,6 +2,7 @@
 
 #include "arc.h"
 #include "compat.h"
+#include "guards.h"
 #include "npc_parkour.h"
 #include "raycast.h"
 #include "settings.h"
@@ -122,7 +123,10 @@ namespace Leap
             float blockDist = -1.0f;
             for (float h : { 25.0f, 85.0f }) {
                 const auto hit = Raycast::Cast(a_actor, a_pos + RE::NiPoint3(0.0f, 0.0f, h * a_scale), a_fwd, 90.0f);
-                if (hit.didHit && !Raycast::IsActorHit(hit)) {
+                // Only real architecture blocks: props, clutter, furniture, doors, actors
+                // and excluded surfaces are not something to hurdle over (barrels in town).
+                if (hit.didHit && !Raycast::IsActorHit(hit) && !NpcParkour::LayerExcludedForClimb(hit.layer) &&
+                    !NpcParkour::FormExcluded(hit.hitRef)) {
                     blockDist = blockDist < 0.0f ? hit.distance : std::min(blockDist, hit.distance);
                 }
             }
@@ -137,7 +141,8 @@ namespace Leap
                 RE::NiPoint3 from = a_pos + a_fwd * d;
                 from.z = a_pos.z + maxH + 40.0f;
                 const auto hit = Raycast::Cast(a_actor, from, down, maxH + 70.0f);
-                if (!hit.didHit || Raycast::IsActorHit(hit) || NpcParkour::FormExcluded(hit.hitRef)) {
+                if (!hit.didHit || Raycast::IsActorHit(hit) || NpcParkour::LayerExcludedForClimb(hit.layer) ||
+                    NpcParkour::FormExcluded(hit.hitRef)) {
                     continue;
                 }
                 const float h = hit.hitPos.z - a_pos.z;
@@ -252,6 +257,10 @@ namespace Leap
             auto* cell = a_actor->GetParentCell();
             if (!cell || cell->GetbhkWorld() != a_flight.world || !a_actor->GetCharController()) {
                 return Stop::kGone;
+            }
+            // A scene/quest took this actor mid-flight: hand the body back untouched.
+            if (Guards::ProtectedFromUnstick(a_actor, Guards::IsTeammate(a_actor))) {
+                return Stop::kInterrupted;
             }
             if (a_actor->IsInRagdollState() || a_actor->IsOnMount() || a_actor->IsInKillMove()) {
                 return Stop::kInterrupted;

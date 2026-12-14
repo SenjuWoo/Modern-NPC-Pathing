@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(NPCPathingNG VERSION 3.0.2 LANGUAGES CXX RC)
+project(NPCPathingNG VERSION 3.1.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -63,6 +63,9 @@ add_library(${PROJECT_NAME} SHARED
     src/PCH.h
     src/arc.h
     src/budget.h
+    src/filters.h
+    src/guards.cpp
+    src/guards.h
     src/version.h
     src/main.cpp
     src/hooks.cpp

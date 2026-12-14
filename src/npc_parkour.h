@@ -23,8 +23,9 @@ namespace NpcParkour
     bool LayerExcludedForClimb(RE::COL_LAYER a_layer);
 
     /// Bases that are never a valid landing surface — actors, doors, activators,
-    /// and props an NPC cannot path off (SkyParkour form exclusions plus the
-    /// container/movable-static/tree/flora extensions from 2.4.0).
+    /// furniture, containers, movable statics, loose clutter/props (Misc, Ingredient,
+    /// Book, Flora, Tree) and compact Static props (barrels, urns, stools; plan-view
+    /// OBND with no long horizontal axis, or unmeasured bounds).
     bool FormExcluded(RE::TESObjectREFR* a_ref);
 
     /// Full ledge scan (vault first, then climb) — port of SkyParkour's player-side checks.

@@ -2,6 +2,7 @@
 #include "budget.h"
 #include "compat.h"
 #include "evg_traversal.h"
+#include "guards.h"
 #include "leap.h"
 #include "npc_parkour.h"
 #include "parkour_types.h"
@@ -107,22 +108,7 @@ bool PathingManager::PassesStaticFilter(RE::Actor* a_actor) const
 // Covers vanilla followers and framework followers (NFF etc. all set the teammate flag).
 bool PathingManager::IsTeammate(RE::Actor* a_actor) const
 {
-    if (a_actor->IsPlayerTeammate()) {
-        return true;
-    }
-    // Resolved once. LookupByID hits the global form table, and this used to run
-    // for every scanned actor on every check interval — in a city that is the
-    // whole round-robin slice, four times a second, forever.
-    //
-    // Type-checked via Is() + static_cast, not LookupByID<TESFaction>: this
-    // CommonLib build doesn't instantiate As<TESFaction>, so the templated
-    // lookup fails to link (LNK2019).
-    static RE::TESFaction* followerFaction = [] {
-        auto* form = RE::TESForm::LookupByID(0x0005C84E);  // CurrentFollowerFaction
-        return (form && form->Is(RE::FormType::Faction)) ? static_cast<RE::TESFaction*>(form)
-                                                         : nullptr;
-    }();
-    return followerFaction && a_actor->IsInFaction(followerFaction);
+    return Guards::IsTeammate(a_actor);
 }
 
 // Cheap pre-classification for Unstick: is the thing directly ahead another
@@ -230,9 +216,13 @@ bool PathingManager::PassesDynamicFilter(RE::Actor* a_actor) const
         return false;
     }
 
+    // Mount transitions are never a navmesh wedge, whatever the mounted setting says.
+    if (a_actor->GetActorRuntimeData().boolFlags.any(RE::Actor::BOOL_FLAGS::kGettingOnOffMount)) {
+        return false;
+    }
     if (settings->excludeMounted) {
         RE::NiPointer<RE::Actor> mount;
-        if (a_actor->GetMount(mount)) {
+        if (a_actor->GetMount(mount) || a_actor->IsOnMount()) {
             return false;
         }
     }
@@ -279,6 +269,19 @@ bool PathingManager::PassesDynamicFilter(RE::Actor* a_actor) const
                 return false;
             }
         }
+    }
+
+    // Scripted movement is not a navmesh wedge. Scene actors, quest-commanded or
+    // quest-aliased NPCs, scheduled ambient routines (market-stall sandboxing) and
+    // vendors are never touched: the first two are driven by scripts (cart rides,
+    // executions, mounted scenes) where our animation/teleport would corrupt the
+    // scene, and the last two are held against counters by their own routine.
+    if (Guards::ProtectedFromUnstick(a_actor, IsTeammate(a_actor))) {
+        return false;
+    }
+    // AI disabled or driven by the animation graph: a script/furniture/scene owns the body.
+    if (Guards::AnimationOrAIDriven(a_actor)) {
+        return false;
     }
 
     return true;
@@ -762,7 +765,8 @@ bool PathingManager::TryEvgHop(RE::Actor* a_actor, RE::TESObjectREFR* a_marker,
         const float targetDist = std::clamp(halfDepth + kBodyRadius + 24.0f, 40.0f, 220.0f);
         const RE::NiPoint3 candidate = mPos + a_markerFwd * targetDist;
         const auto ground = Raycast::Cast(a_actor, candidate + up * 150.0f, down, 300.0f);
-        if (!ground.didHit || ground.normalZ < 0.45f || IsActorHit(ground)) {
+        if (!ground.didHit || ground.normalZ < 0.45f || IsActorHit(ground) ||
+            NpcParkour::LayerExcludedForClimb(ground.layer) || NpcParkour::FormExcluded(ground.hitRef)) {
             return false;
         }
         const float groundZ = candidate.z + 150.0f - ground.distance;
@@ -980,6 +984,9 @@ bool PathingManager::TryTeleportBypass(RE::Actor* a_actor)
             if (!ground.didHit || ground.normalZ < 0.45f) {
                 continue;  // no floor or too steep
             }
+            if (NpcParkour::LayerExcludedForClimb(ground.layer) || NpcParkour::FormExcluded(ground.hitRef)) {
+                continue;  // a prop/table/stall/actor is not a floor to stand on
+            }
             const float groundZ = downStart.z - ground.distance;
             if (std::abs(groundZ - pos.z) > 100.0f) {
                 continue;  // big drop or rise — don't yeet NPCs off cliffs
@@ -1023,6 +1030,11 @@ void PathingManager::UpdateParkourJobs(float a_delta)
             if (actor) {
                 NpcParkour::OnParkourEnd(actor, false);
             }
+            remove = true;
+        } else if (Guards::ProtectedFromUnstick(actor, IsTeammate(actor))) {
+            // A quest scene or script took the actor while our parkour was starting or
+            // running: restore simulation/graph state now and leave them to the scene.
+            NpcParkour::OnParkourEnd(actor, true);
             remove = true;
         } else {
             bool ongoing = false;
